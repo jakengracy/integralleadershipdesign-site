@@ -148,8 +148,22 @@
                     <textarea id="message" name="message" placeholder="What's on your mind? What would you like to work on?"></textarea>
                 </div>
 
-                {{/* Formspree honeypot field — hidden from humans, catches bots */}}
-                <input type="text" name="_gotcha" style="display:none">
+                {{/*
+                    SPAM PROTECTION, layer 1: honeypot.
+                    Formspree automatically treats any submission with a filled
+                    "_gotcha" field as spam, on every plan. Real visitors never
+                    see or tab to this field. The old version hid it with inline
+                    display:none, which simple scripts can detect and skip, so it
+                    is now pushed off-screen with a CSS class (.hp-field in
+                    pages.css) instead. The field name must stay "_gotcha" for
+                    Formspree to recognise it. aria-hidden and tabindex="-1" keep
+                    it away from screen readers and keyboard users, and
+                    autocomplete="off" stops browsers autofilling it.
+                */}}
+                <div class="hp-field" aria-hidden="true">
+                    <label for="contact-website">Leave this field empty</label>
+                    <input type="text" id="contact-website" name="_gotcha" tabindex="-1" autocomplete="off">
+                </div>
 
                 {{/* Inline error message — hidden by default, shown by the submit handler below if Formspree rejects the submission or the request fails */}}
                 <p id="contact-form-error" style="display:none; color:var(--color-accent); margin-top:0.75rem;"></p>
@@ -178,8 +192,39 @@
     var submitBtn = form.querySelector('.form-submit');
     var defaultBtnText = submitBtn ? submitBtn.textContent : '';
 
+    // SPAM PROTECTION, layer 2 (timing): remember when the page loaded.
+    // Scripts that fill and submit instantly never wait; people always do.
+    var loadedAt = Date.now();
+
     form.addEventListener('submit', function (event) {
         event.preventDefault();
+
+        // SPAM PROTECTION, layer 1b: if the honeypot has text in it, a script
+        // filled it in. Stop without sending anything. We show a plain "sent"
+        // message and deliberately do NOT redirect to /thank-you, because that
+        // page view is the GA4 conversion event and a bot should not count.
+        // (Formspree also rejects these server-side for bots that skip this script.)
+        var trap = form.querySelector('[name="_gotcha"]');
+        if (trap && trap.value) {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Message sent';
+            }
+            return;
+        }
+
+        // SPAM PROTECTION, layer 2: minimum fill time of 3 seconds. A real
+        // person almost never finishes this form that fast, but browser
+        // autofill plus a quick click can come close. So instead of silently
+        // dropping the message, ask them to press send again: a person loses
+        // one click, a bot that submits instantly gives up.
+        if (Date.now() - loadedAt < 3000) {
+            if (errorEl) {
+                errorEl.textContent = 'Please take a moment to review your message, then press send again.';
+                errorEl.style.display = 'block';
+            }
+            return;
+        }
 
         if (errorEl) {
             errorEl.style.display = 'none';
