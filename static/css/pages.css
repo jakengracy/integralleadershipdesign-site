@@ -1190,3 +1190,17 @@
 .thankyou-btn {
     display: inline-block;
 }
+
+/* ── CONTACT FORM HONEYPOT ──────────────────────────────────
+   Wrapper for the hidden "_gotcha" spam-trap field in contact.html.
+   Positioned far off-screen instead of display:none, because simple
+   bots skip fields hidden with display:none but still fill off-screen
+   ones. Real visitors cannot see or reach it. Do not delete this rule:
+   without it the trap field would show up in the form. */
+.hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
